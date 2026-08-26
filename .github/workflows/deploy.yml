@@ -1,0 +1,44 @@
+name: Déploiement → iasmart.tech/popote
+# Publie l'app sur https://iasmart.tech/popote/ à chaque push sur main.
+# Secrets à créer dans Settings → Secrets and variables → Actions :
+#   FTP_HOST  hôte FTP du site iasmart.tech (ex. 178.16.128.29)
+#   FTP_USER  utilisateur FTP du site (ex. u580010021.iasmart.tech)
+#   FTP_PASS  mot de passe FTP
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-iasmart
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+      - name: Déployer (envoi seul, aucune suppression)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          # Selon le compte FTP Hostinger, la racine est le webroot lui-même
+          # ou le dossier parent contenant public_html — on détecte.
+          if lftp -c "set ssl:verify-certificate no; set ftp:ssl-allow true; set ftp:ssl-force false; open -u '$FTP_USER','$FTP_PASS' '$FTP_HOST'; cls -1" | grep -qx 'public_html/*'; then
+            TARGET='./public_html/popote/'
+          else
+            TARGET='./popote/'
+          fi
+          echo "Cible de déploiement : $TARGET"
+          lftp -c "
+          set cmd:fail-exit yes;
+          set ssl:verify-certificate no;
+          set ftp:ssl-allow true; set ftp:ssl-force false;
+          open -u '$FTP_USER','$FTP_PASS' '$FTP_HOST';
+          mirror --reverse --verbose --no-perms --parallel=2 \
+            --exclude-glob .git/ --exclude-glob .github/ \
+            --exclude-glob '*.md' \
+            ./ $TARGET ;
+          "
