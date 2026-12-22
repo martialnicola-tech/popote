@@ -26,7 +26,7 @@ jobs:
         run: |
           # Selon le compte FTP Hostinger, la racine est le webroot lui-même
           # ou le dossier parent contenant public_html — on détecte.
-          if lftp -c "set ssl:verify-certificate no; set ftp:ssl-allow true; set ftp:ssl-force false; open -u '$FTP_USER','$FTP_PASS' '$FTP_HOST'; cls -1" | grep -qx 'public_html/*'; then
+          if lftp -c "set ssl:verify-certificate no; set ftp:ssl-allow true; set ftp:ssl-force true; set ftp:ssl-protect-data true; open -u '$FTP_USER','$FTP_PASS' '$FTP_HOST'; cls -1" | grep -qx 'public_html/*'; then
             TARGET='./public_html/popote/'
           else
             TARGET='./popote/'
@@ -35,7 +35,7 @@ jobs:
           lftp -c "
           set cmd:fail-exit yes;
           set ssl:verify-certificate no;
-          set ftp:ssl-allow true; set ftp:ssl-force false;
+          set ftp:ssl-allow true; set ftp:ssl-force true; set ftp:ssl-protect-data true;
           open -u '$FTP_USER','$FTP_PASS' '$FTP_HOST';
           mirror --reverse --verbose --no-perms --parallel=2 \
             --exclude-glob .git/ --exclude-glob .github/ \
